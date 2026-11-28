@@ -1,0 +1,72 @@
+name: Gerar APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Ler a versão do version.json
+        id: v
+        run: echo "versao=$(node -p "require('./www/version.json').versao")" >> "$GITHUB_OUTPUT"
+
+      - name: Chave do app (cria uma vez e guarda no repositório)
+        run: |
+          if [ ! -f chave/debug.keystore ]; then
+            mkdir -p chave
+            keytool -genkeypair -v -keystore chave/debug.keystore -storepass android -alias androiddebugkey \
+              -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Bruno Elias,O=D-Modelation,C=BR"
+            git config user.name "github-actions"
+            git config user.email "actions@github.com"
+            git add chave/debug.keystore
+            git commit -m "Chave do app (gerada automaticamente)"
+            git push
+          fi
+          mkdir -p ~/.android
+          cp chave/debug.keystore ~/.android/debug.keystore
+
+      - name: Montar o projeto Android
+        run: |
+          npm install
+          mkdir -p www/lib
+          cp node_modules/three/build/three.min.js www/lib/
+          cp node_modules/three/examples/js/controls/OrbitControls.js www/lib/
+          cp node_modules/three/examples/js/controls/TransformControls.js www/lib/
+          cp node_modules/three/examples/js/exporters/GLTFExporter.js www/lib/
+          cp node_modules/three/examples/js/loaders/GLTFLoader.js www/lib/
+          npx cap add android
+          npx cap sync android
+          sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/" android/app/build.gradle
+          sed -i "s/versionName \"1.0\"/versionName \"${{ steps.v.outputs.versao }}\"/" android/app/build.gradle
+
+      - name: Compilar o APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../d-modelation.apk
+
+      - name: Publicar na página de Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.v.outputs.versao }}
+          name: Versão ${{ steps.v.outputs.versao }}
+          files: d-modelation.apk
+          make_latest: true

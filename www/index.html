@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D-Modelation 1</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: oficina 3D de bolso, simples e direta, que cresce aos poucos
+IDEA: uma bancada com poucas ferramentas na parede e espaço vazio para pendurar as próximas
+PICTURE: o viewport 3D com o modelo; as ferramentas instaladas aparecem como botões
+COLOUR and TYPE: cinza-chumbo de software 3D, laranja de seleção, azul de modo ativo; Space Grotesk + IBM Plex Sans
+LAYOUT: em pé: abas, ferramentas, 3D, painéis; deitado/PC: ferramentas à esquerda, 3D no meio, painéis à direita
+*/
+:root{color-scheme:dark;--bg:#17181c;--pan:#212329;--pan2:#2b2e36;--ink:#e8eaf0;--mute:#9298a8;--line:#363a45;--sel:#ff8f1f;--blue:#4c8dff;--ok:#62d26f;--bad:#e5484d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1200px;margin:0 auto;padding:12px 12px 50px;display:flex;flex-direction:column}
+h1{font:700 22px/1.1 "Space Grotesk";margin:2px 0 10px}
+h1 small{font:600 13px "IBM Plex Sans";color:var(--mute)}
+h2{font:700 14px/1.2 "Space Grotesk";margin:0 0 8px;color:var(--mute)}
+.bar{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-top:6px}
+.bar:empty{display:none}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+button{font:600 14px "IBM Plex Sans";min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--pan2);color:var(--ink);cursor:pointer;padding:0 12px;white-space:nowrap;flex:none}
+button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.tabs button[aria-pressed=true]{background:var(--sel);border-color:var(--sel);color:#1a0d00}
+button.tool{border-color:#5a4a33}
+button:disabled{opacity:.4}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.fig{position:relative;height:min(58vh,560px);min-height:300px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#1e2026;touch-action:none;margin-top:6px}
+.fig.edit{border-color:var(--sel)}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.load{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:var(--mute)}
+.badge{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.55);color:#fff;font:600 13px "IBM Plex Sans";padding:4px 10px;border-radius:8px;pointer-events:none}
+.views{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px;z-index:2}
+.views button{min-height:34px;padding:0 10px;font-size:12px;background:rgba(30,32,38,.85)}
+.toast{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);max-width:min(92%,520px);background:rgba(20,21,26,.92);color:#fff;border:1px solid var(--sel);font:600 14px/1.35 "IBM Plex Sans";padding:8px 14px;border-radius:12px;z-index:3;opacity:0;transition:opacity .2s;pointer-events:none;text-align:center}
+.toast.on{opacity:1}.toast.err{border-color:var(--bad)}
+.grid2{display:grid;gap:12px}
+@media(min-width:820px){.grid2{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:12px}
+.card+.card,.grid2+.card{margin-top:12px}
+.tree{list-style:none;margin:0;padding:0;max-height:220px;overflow:auto}
+.tree li{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;cursor:pointer}
+.tree li.sel{background:var(--sel);color:#1a0d00}
+.tree li.sel2{outline:2px solid var(--sel);outline-offset:-2px}
+.tree li small{margin-left:auto;opacity:.7}
+.tlist{list-style:none;margin:6px 0 0;padding:0}
+.tlist li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.tlist li small{color:var(--mute)}
+label{display:block;font-size:12px;color:var(--mute);margin-bottom:3px}
+input,select{width:100%;font:16px "IBM Plex Sans";min-height:42px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 8px}
+input[type=color]{padding:3px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.vec{display:grid;grid-template-columns:4.5em repeat(3,minmax(0,1fr));gap:6px;align-items:center;margin-bottom:6px}
+.vec span{font-size:13px;color:var(--mute)}
+.vec input{text-align:right}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.filebtn{display:inline-flex;align-items:center;justify-content:center;font:600 14px "IBM Plex Sans";min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--pan2);padding:0 12px;cursor:pointer;color:var(--ink)}
+.pri{background:var(--sel);border-color:var(--sel);color:#1a0d00}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+.info{font:600 13px "IBM Plex Sans";color:var(--mute);margin:8px 0 0}
+.left{display:contents}
+.top{order:0}.leftA{order:1}.fig{order:2}.leftB{order:3}.right{order:4;margin-top:12px}
+@media (min-width:1000px),(orientation:landscape) and (min-width:640px) and (max-height:600px){
+  body{overflow:hidden}
+  .wrap{display:grid;max-width:none;height:100vh;height:100dvh;padding:8px;gap:8px;grid-template-columns:minmax(150px,200px) minmax(0,1fr) minmax(230px,330px);grid-template-rows:auto minmax(0,1fr)}
+  .top{grid-column:1/-1;display:flex;align-items:center;gap:14px}
+  .top h1{margin:0;font-size:18px;flex:1}
+  .tabs{width:280px}
+  .left{display:block;grid-column:1;grid-row:2;overflow:auto;background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:8px}
+  .left .bar{flex-wrap:wrap;overflow:visible;margin:0 0 8px;padding:0 0 8px;border-bottom:1px solid var(--line)}
+  .left .bar button{flex:1 1 100%;min-height:38px;justify-content:flex-start;text-align:left}
+  .fig{grid-column:2;grid-row:2;height:auto;min-height:0;margin:0}
+  .right{grid-column:3;grid-row:2;overflow:auto;margin:0}
+  .right .grid2{grid-template-columns:1fr}
+  button{min-height:38px}
+}
+@media (orientation:landscape) and (max-height:600px){.top h1{font-size:15px}.top h1 small{display:none}.tabs button{min-height:34px}}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>D-Modelation 1 <small>por Bruno Elias</small></h1>
+    <div class="tabs">
+      <button id="tabObj" aria-pressed="true">🧊 Objeto</button>
+      <button id="tabEdit" aria-pressed="false">✏️ Edição</button>
+    </div>
+  </header>
+
+  <aside class="left">
+    <div class="leftA">
+      <div class="bar" id="addBar"><button id="addCube">＋ Cubo</button></div>
+      <div class="bar" id="selBar" hidden>
+        <button data-sm="v" aria-pressed="true">● Vértice</button><button data-sm="f" aria-pressed="false">▢ Face</button>
+        <button id="allBtn">Tudo</button><button id="noneBtn">Nada</button>
+      </div>
+    </div>
+    <div class="leftB">
+      <div class="bar">
+        <button data-mode="translate" aria-pressed="true">✥ Mover</button><button data-mode="rotate" aria-pressed="false">⟳ Girar</button><button data-mode="scale" aria-pressed="false">⤢ Escalar</button>
+        <button id="multiBtn" aria-pressed="false">＋ Vários</button><button id="undo">↶ Desfazer</button><button id="redo">↷ Refazer</button>
+      </div>
+      <div class="bar" id="objOps"><button id="dup">Duplicar</button><button id="delObj">Excluir</button></div>
+      <div class="bar" id="editOps" hidden></div>
+      <p class="note" id="hint">Toque numa peça para selecionar. Um dedo gira a câmera, dois dedos dão zoom e movem.</p>
+    </div>
+  </aside>
+
+  <main class="fig" id="fig">
+    <div class="load" id="load">Carregando o 3D…</div>
+    <div class="badge" id="badge">Modo Objeto</div>
+    <div class="views">
+      <button data-view="front">Frente</button><button data-view="side">Lado</button><button data-view="top">Topo</button><button id="focusBtn">◎ Focar</button>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </main>
+
+  <aside class="right">
+    <div class="grid2">
+      <div class="card">
+        <h2>Peças do modelo</h2>
+        <ul class="tree" id="tree"></ul>
+        <p class="info" id="stats"></p>
+      </div>
+      <div class="card">
+        <h2>Propriedades</h2>
+        <div id="props"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Arquivo (.glb — abre na Engine, no Blender e no Godot)</h2>
+      <div><label for="mname">Nome do modelo</label><input type="text" id="mname" maxlength="40"></div>
+      <div class="row">
+        <button class="pri" id="expBtn">⬆ Exportar .glb</button>
+        <label class="filebtn">⬇ Importar .glb<input type="file" id="impFile"></label>
+        <button id="newBtn">Novo modelo</button>
+      </div>
+      <p class="note" id="fmsg">O modelo se salva sozinho neste aparelho.</p>
+    </div>
+
+    <div class="card">
+      <h2>Ferramentas instaladas</h2>
+      <ul class="tlist" id="toolList"></ul>
+      <div class="row"><button class="pri" id="toolUpd">🔄 Atualizar ferramentas</button></div>
+      <p class="note" id="toolMsg">Ferramentas novas chegam pelo GitHub, sem reinstalar o app.</p>
+    </div>
+
+    <div class="card">
+      <h2>Atualização do app</h2>
+      <p style="margin:0">Versão instalada: <b id="verLocal">—</b></p>
+      <p class="note" id="updMsg">Use quando a base do app mudar (o Bruno avisa).</p>
+      <div class="row"><button id="updBtn">🔄 Verificar atualização do app</button><a id="updLink" hidden target="_blank" rel="noopener" style="text-decoration:none"><button class="pri" tabindex="-1">⬇ Baixar atualização</button></a></div>
+    </div>
+  </aside>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const APP="1.0.0",APK="d-modelation.apk";
+
+// ===== avisos =====
+let toastT=null;
+function toast(msg,err){const t=$("toast");t.textContent=msg;t.className="toast on"+(err?" err":"");clearTimeout(toastT);toastT=setTimeout(()=>{t.className="toast"},err?7000:3200)}
+const say=msg=>{$("hint").textContent=msg;toast(msg)};
+addEventListener("error",e=>toast("Erro: "+(e.message||"desconhecido")+" — me mande um print.",true));
+addEventListener("unhandledrejection",e=>toast("Erro: "+((e.reason&&e.reason.message)||e.reason)+" — me mande um print.",true));
+
+// ===== versão e repositório =====
+let local=null;
+const newer=(a,b)=>{const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)>(y[i]||0))return true;if((x[i]||0)<(y[i]||0))return false}return false};
+const repoOk=()=>local&&local.repo&&!/SEU-USUARIO/.test(local.repo);
+const raw=path=>`https://raw.githubusercontent.com/${local.repo}/main/www/${path}?t=${Date.now()}`;
+async function readLocal(){try{local=await (await fetch("version.json",{cache:"no-store"})).json();$("verLocal").textContent=local.versao}catch(e){$("verLocal").textContent=APP+" (prévia)"}}
+$("updBtn").onclick=async()=>{
+  const m=t=>{$("updMsg").textContent=t};
+  if(!local){m("A atualização do app só funciona no APK instalado.");return}
+  if(!repoOk()){m("Falta colocar o nome do repositório no version.json.");return}
+  m("Procurando…");
+  try{const remote=await (await fetch(raw("version.json"),{cache:"no-store"})).json();
+    if(newer(remote.versao,local.versao)){m(`Nova versão ${remote.versao}! ${remote.notas||""}`);$("updLink").href=`https://github.com/${local.repo}/releases/latest/download/${APK}`;$("updLink").hidden=false}
+    else m("O app já está na versão mais nova ✔");
+  }catch(e){m("Sem internet ou repositório não encontrado.")}
+};
+
+// ===== three.js: do app primeiro, depois da internet =====
+const CDN="https://cdn.jsdelivr.net/npm/three@0.128.0/";
+const LIBS=[["three.min.js","build/three.min.js"],["OrbitControls.js","examples/js/controls/OrbitControls.js"],["TransformControls.js","examples/js/controls/TransformControls.js"],["GLTFExporter.js","examples/js/exporters/GLTFExporter.js"],["GLTFLoader.js","examples/js/loaders/GLTFLoader.js"]];
+const loadScript=src=>new Promise((ok,fail)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=fail;document.head.appendChild(s)});
+(async()=>{await readLocal();for(const [l,r] of LIBS){try{await loadScript("lib/"+l)}catch(e){try{await loadScript(CDN+r)}catch(e2){$("load").textContent="Não consegui carregar o motor 3D. Verifique a internet.";return}}}start()})();
+
+function start(){
+$("load").remove();
+const fig=$("fig"),D=THREE.MathUtils.DEG2RAD,V=a=>new THREE.Vector3(a[0],a[1],a[2]);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(2,devicePixelRatio||1));
+fig.prepend(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color("#1e2026");
+const camera=new THREE.PerspectiveCamera(50,1,0.02,500);camera.position.set(4,3.5,5);
+const orbit=new THREE.OrbitControls(camera,renderer.domElement);orbit.enableDamping=true;orbit.target.set(0,.5,0);
+scene.add(new THREE.HemisphereLight(0xe4ebff,0x2a2522,.75));const sun=new THREE.DirectionalLight(0xffffff,.85);sun.position.set(5,9,4);scene.add(sun);
+const fill=new THREE.DirectionalLight(0xffffff,.25);fill.position.set(-5,3,-4);scene.add(fill);
+scene.add(new THREE.GridHelper(20,40,0x555b6b,0x2e323a));
+const root=new THREE.Group();scene.add(root);
+const gizmo=new THREE.TransformControls(camera,renderer.domElement);gizmo.setSize(1.05);scene.add(gizmo);
+function resize(){const w=fig.clientWidth,h=fig.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+const ro=new ResizeObserver(resize);ro.observe(fig);resize();
+(function loop(){orbit.update();renderer.render(scene,camera);requestAnimationFrame(loop)})();
+
+// ===== malha: vértices + faces (polígonos) =====
+const PAL=["#ff8f1f","#4c8dff","#62d26f","#e5484d","#c58cff","#ffd23f","#d9dde6"];
+const r3=x=>Math.round(x*1000)/1000,ekey=(a,b)=>a<b?a+"_"+b:b+"_"+a,P3=p=>[r3(p.x),r3(p.y),r3(p.z)],copyFace=(f,i)=>Object.assign({},f,{i});
+const uid=()=>Math.random().toString(36).slice(2,9);
+function newell(v,ix,raw){const n=new THREE.Vector3();for(let k=0;k<ix.length;k++){const a=v[ix[k]],b=v[ix[(k+1)%ix.length]];n.x+=(a[1]-b[1])*(a[2]+b[2]);n.y+=(a[2]-b[2])*(a[0]+b[0]);n.z+=(a[0]-b[0])*(a[1]+b[1])}return raw?n:n.normalize()}
+function centroid(v,ix){const c=new THREE.Vector3();ix.forEach(i=>c.add(V(v[i])));return c.divideScalar(ix.length)}
+function orient(m,ref){for(const f of m.f){const n=newell(m.v,f.i),c=centroid(m.v,f.i);if(n.dot(ref(c))<0)f.i.reverse()}return m}
+function compact(o){const used=new Set();o.f.forEach(f=>f.i.forEach(i=>used.add(i)));const map={},nv=[];o.v.forEach((v,i)=>{if(used.has(i)){map[i]=nv.length;nv.push(v)}});o.v=nv;o.f.forEach(f=>f.i=f.i.map(i=>map[i]));return map}
+function genCube(){const v=[];for(const z of[-.5,.5])for(const [x,y] of[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]])v.push([x,y+.5,z]);
+  return orient({v,f:[[0,1,2,3],[4,5,6,7],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]].map(i=>({i}))},c=>c.clone().sub(new THREE.Vector3(0,.5,0)))}
+function makeObj(name,mesh){const c=PAL[state.objs.length%PAL.length];mesh.f.forEach(f=>{if(!f.c)f.c=c});return{id:uid(),name:name+" "+(state.objs.length+1),v:mesh.v,f:mesh.f,p:[0,0,0],r:[0,0,0],s:[1,1,1]}}
+
+// ===== estado =====
+let state;try{state=JSON.parse(localStorage.getItem("dm1Modelo"))}catch(e){}
+if(!state||!Array.isArray(state.objs)){state={name:"Meu modelo",objs:[]};const o=makeObj("Cubo",genCube());o.name="Cubo";state.objs.push(o)}
+let mode="obj",sm="v",multi=false,sel=null,selObjs=new Set(),selV=new Set(),selF=new Set();
+const meshes={},ORANGE=new THREE.Color("#ff8f1f");
+const getObj=id=>state.objs.find(o=>o.id===id);
+
+function geomOf(o,tint){
+  const P=[],N=[],C=[],TF=[],c=new THREE.Color();
+  o.f.forEach((f,fi)=>{c.set(f.c||"#cccccc");if(tint&&tint.has(fi))c.lerp(ORANGE,.6);const n=newell(o.v,f.i);
+    for(let k=1;k<f.i.length-1;k++){for(const j of[0,k,k+1]){const p=o.v[f.i[j]];P.push(p[0],p[1],p[2]);N.push(n.x,n.y,n.z);C.push(c.r,c.g,c.b)}TF.push(fi)}});
+  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(P,3));g.setAttribute("normal",new THREE.Float32BufferAttribute(N,3));
+  g.setAttribute("color",new THREE.Float32BufferAttribute(C,3));g.userData.triFace=TF;return g;
+}
+function build(o){
+  let m=meshes[o.id];
+  if(!m){m=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.75,metalness:.05,side:THREE.DoubleSide}));m.userData.id=o.id;meshes[o.id]=m;root.add(m)}
+  m.geometry.dispose();m.geometry=geomOf(o,mode==="edit"&&o.id===sel&&sm==="f"?selF:null);
+  m.position.set(...o.p);m.rotation.set(o.r[0]*D,o.r[1]*D,o.r[2]*D);m.scale.set(...o.s);
+  m.material.emissive.set(mode==="obj"&&(o.id===sel||selObjs.has(o.id))?0x2a1400:0);
+}
+function rebuildAll(){for(const k in meshes){if(!getObj(k)){root.remove(meshes[k]);meshes[k].geometry.dispose();delete meshes[k]}}state.objs.forEach(build);overlay()}
+
+// ===== modo Edição: pontos e arestas =====
+let pts=null,lines=null;const helper=new THREE.Object3D();
+function selVerts(){const o=getObj(sel);if(!o)return[];if(sm==="v")return[...selV];const s=new Set();selF.forEach(fi=>o.f[fi]&&o.f[fi].i.forEach(i=>s.add(i)));return[...s]}
+function selFaces(){const o=getObj(sel);if(!o)return[];if(sm==="f")return[...selF];const vs=new Set(selV);return o.f.map((f,fi)=>f.i.every(i=>vs.has(i))?fi:-1).filter(x=>x>=0)}
+function overlay(){
+  for(const x of[pts,lines])if(x){x.parent&&x.parent.remove(x);x.geometry.dispose()}pts=lines=null;
+  const o=getObj(sel);if(mode!=="edit"||!o)return;const m=meshes[o.id];
+  const ep=[],seen=new Set();o.f.forEach(f=>f.i.forEach((a,k)=>{const b=f.i[(k+1)%f.i.length],key=ekey(a,b);if(seen.has(key))return;seen.add(key);ep.push(...o.v[a],...o.v[b])}));
+  const lg=new THREE.BufferGeometry();lg.setAttribute("position",new THREE.Float32BufferAttribute(ep,3));lines=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0x111318}));m.add(lines);
+  const sv=new Set(selVerts()),pp=[],pc=[];o.v.forEach((p,i)=>{pp.push(...p);const s=sv.has(i);pc.push(s?1:.95,s?.56:.97,s?.12:1)});
+  const pg=new THREE.BufferGeometry();pg.setAttribute("position",new THREE.Float32BufferAttribute(pp,3));pg.setAttribute("color",new THREE.Float32BufferAttribute(pc,3));
+  pts=new THREE.Points(pg,new THREE.PointsMaterial({size:sm==="v"?11:6,sizeAttenuation:false,vertexColors:true,depthTest:false}));pts.renderOrder=5;m.add(pts);
+}
+function placeHelper(){
+  const o=getObj(sel);if(mode!=="edit"||!o)return;const sv=selVerts();if(!sv.length){gizmo.detach();return}
+  const c=new THREE.Vector3();sv.forEach(i=>c.add(V(o.v[i])));c.divideScalar(sv.length);
+  const m=meshes[o.id];if(helper.parent!==m)m.add(helper);helper.position.copy(c);helper.rotation.set(0,0,0);helper.scale.set(1,1,1);helper.updateMatrix();gizmo.attach(helper);
+}
+function refresh(){if(mode==="edit"){const o=getObj(sel);if(o){build(o);overlay();placeHelper()}}else{rebuildAll();attachObj()}ui()}
+
+// ===== desfazer e salvar =====
+let hist=[JSON.stringify(state)],hi=0;
+const persist=s=>{try{localStorage.setItem("dm1Modelo",s)}catch(e){$("fmsg").textContent="Memória cheia: exporte o modelo para não perder."}};
+function commit(){const s=JSON.stringify(state);if(s===hist[hi])return;hist=hist.slice(0,hi+1);hist.push(s);if(hist.length>40)hist.shift();hi=hist.length-1;persist(s);btns()}
+function jumpH(d){const n=hi+d;if(n<0||n>=hist.length)return;hi=n;state=JSON.parse(hist[hi]);selV.clear();selF.clear();if(!getObj(sel)){sel=null;if(mode==="edit")setMode("obj")}selObjs=new Set([...selObjs].filter(getObj));rebuildAll();if(mode==="edit")placeHelper();else attachObj();ui();persist(hist[hi]);btns()}
+function btns(){$("undo").disabled=hi<=0;$("redo").disabled=hi>=hist.length-1}
+
+// ===== modos =====
+function attachObj(){const m=sel&&meshes[sel];if(m&&mode==="obj")gizmo.attach(m);else if(mode==="obj")gizmo.detach()}
+function setMode(m){
+  if(m==="edit"&&!getObj(sel)){say("Selecione uma peça primeiro para editar.");return}
+  mode=m;selV.clear();selF.clear();selObjs=new Set(sel?[sel]:[]);
+  $("tabObj").setAttribute("aria-pressed",m==="obj");$("tabEdit").setAttribute("aria-pressed",m==="edit");
+  $("addBar").hidden=m!=="obj";$("objOps").hidden=m!=="obj";$("selBar").hidden=m!=="edit";$("editOps").hidden=m!=="edit";
+  fig.classList.toggle("edit",m==="edit");gizmo.detach();rebuildAll();if(m==="obj")attachObj();ui();
+  $("badge").textContent=m==="edit"?`Edição · ${sm==="v"?"vértices":"faces"}`:"Modo Objeto";
+  say(m==="edit"?"Edição: toque nos pontos (ou faces) e use as setas. ＋ Vários seleciona mais de um.":"Toque numa peça para selecionar. Um dedo gira a câmera, dois dedos dão zoom.");
+}
+$("tabObj").onclick=()=>setMode("obj");$("tabEdit").onclick=()=>setMode("edit");
+function setSM(n){
+  const o=getObj(sel);
+  if(n!==sm&&o){if(n==="f"){const vs=new Set(selV);selF=new Set();o.f.forEach((f,fi)=>{if(f.i.every(i=>vs.has(i)))selF.add(fi)})}else{selV=new Set(selVerts());selF.clear()}}
+  sm=n;document.querySelectorAll("[data-sm]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.sm===n));
+  $("badge").textContent=`Edição · ${sm==="v"?"vértices":"faces"}`;refresh();
+}
+document.querySelectorAll("[data-sm]").forEach(b=>b.onclick=()=>setSM(b.dataset.sm));
+$("allBtn").onclick=()=>{const o=getObj(sel);if(!o)return;if(sm==="v")selV=new Set(o.v.map((_,i)=>i));else selF=new Set(o.f.map((_,i)=>i));refresh()};
+$("noneBtn").onclick=()=>{selV.clear();selF.clear();refresh()};
+
+// ===== setas (gizmo) =====
+let drag=null;
+gizmo.addEventListener("dragging-changed",e=>{
+  orbit.enabled=!e.value;
+  if(e.value&&mode==="edit"){const o=getObj(sel);helper.updateMatrix();drag={inv:helper.matrix.clone().invert(),start:new Map(selVerts().map(i=>[i,V(o.v[i])]))}}
+  if(!e.value){if(mode==="edit"){drag=null;placeHelper()}else fromMesh();commit();ui()}
+});
+gizmo.addEventListener("objectChange",()=>{
+  if(mode==="edit"&&drag){const o=getObj(sel);helper.updateMatrix();const T=helper.matrix.clone().multiply(drag.inv);drag.start.forEach((p,i)=>{o.v[i]=P3(p.clone().applyMatrix4(T))});build(o);overlay()}
+  else if(mode==="obj"){fromMesh();props(true)}
+});
+function fromMesh(){const o=getObj(sel);if(!o)return;const m=meshes[o.id];o.p=m.position.toArray().map(r3);o.r=[m.rotation.x,m.rotation.y,m.rotation.z].map(x=>r3(x/D));o.s=m.scale.toArray().map(r3)}
+function setTool(t){gizmo.setMode(t);document.querySelectorAll("[data-mode]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.mode===t))}
+document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>setTool(b.dataset.mode));
+$("multiBtn").onclick=()=>{multi=!multi;$("multiBtn").setAttribute("aria-pressed",multi)};
+
+// ===== vistas =====
+document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{const d=Math.max(2,camera.position.distanceTo(orbit.target)),dir={front:[0,0,1],side:[1,0,0],top:[0,1,.0001]}[b.dataset.view];
+  camera.position.copy(orbit.target).add(new THREE.Vector3(...dir).normalize().multiplyScalar(d));camera.lookAt(orbit.target)});
+$("focusBtn").onclick=()=>{const m=sel&&meshes[sel];const p=new THREE.Vector3(0,.5,0);
+  if(m){if(mode==="edit"&&selVerts().length)helper.getWorldPosition(p);else new THREE.Box3().setFromObject(m).getCenter(p)}
+  const off=camera.position.clone().sub(orbit.target);orbit.target.copy(p);camera.position.copy(p).add(off.setLength(Math.max(1.5,Math.min(off.length(),7))))};
+
+// ===== toque no 3D =====
+const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();let down=null;
+const tapHooks=[];
+renderer.domElement.addEventListener("pointerdown",e=>{down={x:e.clientX,y:e.clientY}});
+renderer.domElement.addEventListener("pointerup",e=>{
+  if(!down||gizmo.dragging)return;const mv=Math.hypot(e.clientX-down.x,e.clientY-down.y);down=null;if(mv>6||gizmo.axis)return;
+  const r=renderer.domElement.getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top;
+  ptr.set(sx/r.width*2-1,-sy/r.height*2+1);ray.setFromCamera(ptr,camera);
+  for(const h of tapHooks){try{if(h({x:sx,y:sy,w:r.width,h:r.height,ray,camera}))return}catch(err){toast("Erro na ferramenta: "+err.message,true);return}}
+  if(mode==="obj"){
+    const h=ray.intersectObjects(root.children,false)[0];
+    if(!h){sel=null;selObjs.clear()}
+    else{const id=h.object.userData.id;if(multi){if(selObjs.has(id)&&id!==sel)selObjs.delete(id);else{if(sel)selObjs.add(sel);sel=id;selObjs.add(id)}}else{sel=id;selObjs=new Set([id])}}
+    rebuildAll();attachObj();ui();return;
+  }
+  const o=getObj(sel),m=meshes[o.id];m.updateMatrixWorld();
+  if(sm==="v"){
+    let best=-1,bd=26*26,bz=1e9;const p=new THREE.Vector3();
+    o.v.forEach((v,i)=>{p.set(v[0],v[1],v[2]).applyMatrix4(m.matrixWorld);const z=p.distanceTo(camera.position);p.project(camera);if(p.z>1)return;
+      const dx=(p.x+1)/2*r.width-sx,dy=(1-p.y)/2*r.height-sy,d=dx*dx+dy*dy;if(d<bd-40||(Math.abs(d-bd)<=40&&z<bz)){bd=d;bz=z;best=i}});
+    if(best<0){if(!multi)selV.clear()}else if(multi){selV.has(best)?selV.delete(best):selV.add(best)}else selV=new Set([best]);
+  }else{
+    const h=ray.intersectObject(m,false)[0];
+    if(!h){if(!multi)selF.clear()}else{const fi=m.geometry.userData.triFace[h.faceIndex];if(multi){selF.has(fi)?selF.delete(fi):selF.add(fi)}else selF=new Set([fi])}
+  }
+  refresh();
+});
+
+// ===== peças =====
+function addObject(o,place=true){if(mode==="edit")setMode("obj");if(place){o.p[0]=r3(orbit.target.x);o.p[2]=r3(orbit.target.z)}state.objs.push(o);sel=o.id;selObjs=new Set([o.id]);rebuildAll();attachObj();ui();commit();return o}
+$("addCube").onclick=()=>addObject(makeObj("Cubo",genCube()));
+$("dup").onclick=()=>{const o=getObj(sel);if(!o){say("Selecione uma peça para duplicar.");return}const c=JSON.parse(JSON.stringify(o));c.id=uid();c.name=o.name+" cópia";c.p[0]=r3(c.p[0]+1.2);addObject(c,false)};
+$("delObj").onclick=()=>{if(!sel){say("Selecione uma peça para excluir.");return}const del=selObjs.size?selObjs:new Set([sel]);state.objs=state.objs.filter(o=>!del.has(o.id));sel=null;selObjs.clear();gizmo.detach();rebuildAll();ui();commit()};
+$("undo").onclick=()=>jumpH(-1);$("redo").onclick=()=>jumpH(1);
+addEventListener("keydown",e=>{if(e.target.matches("input,select,textarea"))return;const k=e.key.toLowerCase();
+  if((e.ctrlKey||e.metaKey)&&k==="z"){e.preventDefault();jumpH(e.shiftKey?1:-1);return}
+  if(k==="tab"){e.preventDefault();setMode(mode==="obj"?"edit":"obj")}
+  else if(k==="g")setTool("translate");else if(k==="r")setTool("rotate");else if(k==="s")setTool("scale");
+  else if(mode==="edit"&&(k==="1"||k==="3"))setSM(k==="1"?"v":"f");
+  else if(k==="a"&&mode==="edit")$("allBtn").click();else if(k==="f")$("focusBtn").click();
+  else if(k==="x"&&mode==="obj")$("delObj").click();
+  else{const t=TOOLS.find(t=>t.tecla&&t.tecla===k&&(t.onde==="edit"?mode==="edit":t.onde==="add"||mode==="obj"));if(t)runTool(t)}
+});
+
+// ===== painéis =====
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function stats(){let V_=0,T=0;state.objs.forEach(x=>{V_+=x.v.length;x.f.forEach(f=>T+=f.i.length-2)});
+  $("stats").textContent=`${state.objs.length} peça(s) · ${V_} vértices · ${T} triângulos`+(T>20000?" — pesado para celular":T>5000?" — médio para celular":" — leve para celular")+(mode==="edit"&&sel?` · selecionado: ${selVerts().length} ponto(s)`:"")}
+function tree(){$("tree").innerHTML=state.objs.map(o=>`<li data-id="${o.id}" class="${o.id===sel?"sel":selObjs.has(o.id)?"sel2":""}">${esc(o.name)}<small>${o.f.length} faces</small></li>`).join("")||`<li>Nada aqui — use ＋ Cubo</li>`}
+function props(only){
+  const o=getObj(sel);
+  if(!o){$("props").innerHTML=`<p class="note">Selecione uma peça no 3D ou na lista.</p>`;return}
+  if(only&&$("v_p0")){["p","r","s"].forEach(k=>o[k].forEach((v,i)=>{const el=$(`v_${k}${i}`);if(el&&document.activeElement!==el)el.value=v}));return}
+  const vec=(k,l,st)=>`<div class="vec"><span>${l}</span>${o[k].map((v,i)=>`<input type="number" step="${st}" id="v_${k}${i}" data-v="${k}" data-i="${i}" value="${v}" aria-label="${l} ${"XYZ"[i]}">`).join("")}</div>`;
+  const ff=mode==="edit"?selFaces():[],fc=(ff.length?o.f[ff[0]]:o.f[0])||{c:"#cccccc"};
+  $("props").innerHTML=`<div class="two" style="margin-bottom:10px"><div><label for="pn">Nome da peça</label><input type="text" id="pn" maxlength="40" value="${esc(o.name)}"></div>
+    <div><label for="pc">${mode==="edit"?"Pintar seleção":"Cor da peça inteira"}</label><input type="color" id="pc" value="${esc(fc.c||"#cccccc")}"></div></div>
+    ${mode==="obj"?vec("p","Posição",.1)+vec("r","Giro (°)",15)+vec("s","Tamanho",.1):`<p class="note">A cor pinta as faces selecionadas.</p>`}`;
+}
+function ui(){tree();props();stats();btns()}
+$("props").addEventListener("input",e=>{
+  const o=getObj(sel),t=e.target;if(!o)return;
+  if(t.id==="pn"){o.name=t.value;tree();return}
+  if(t.id==="pc"){const faces=mode==="edit"?selFaces():o.f.map((_,i)=>i);faces.forEach(fi=>o.f[fi].c=t.value);build(o);return}
+  if(t.dataset.v){o[t.dataset.v][+t.dataset.i]=parseFloat(t.value)||0;build(o)}
+});
+$("props").addEventListener("change",commit);
+$("tree").addEventListener("click",e=>{const li=e.target.closest("li[data-id]");if(!li)return;if(mode==="edit"&&li.dataset.id!==sel){sel=li.dataset.id;setMode("edit");return}sel=li.dataset.id;if(!multi)selObjs=new Set([sel]);else selObjs.add(sel);rebuildAll();attachObj();ui()});
+
+// ===== arquivo .glb =====
+$("mname").value=state.name;$("mname").oninput=e=>{state.name=e.target.value};$("mname").onchange=commit;
+const fileName=()=>(state.name||"modelo").trim().replace(/[^\w\-À-ú ]+/g,"").replace(/\s+/g,"_")+".glb";
+function exportScene(){const sc=new THREE.Scene();sc.name=state.name;
+  state.objs.forEach(o=>{const m=new THREE.Mesh(geomOf(o,null),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.75,metalness:.05}));m.name=o.name;m.position.set(...o.p);m.rotation.set(o.r[0]*D,o.r[1]*D,o.r[2]*D);m.scale.set(...o.s);sc.add(m)});
+  sc.userData.brunoModel={versao:2,app:"D-Modelation 1",name:state.name,objs:state.objs};return sc}
+function toB64(buf){const b=new Uint8Array(buf);let s="";for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode.apply(null,b.subarray(i,i+32768));return btoa(s)}
+$("expBtn").onclick=()=>{
+  if(!state.objs.length){$("fmsg").textContent="O modelo está vazio.";return}$("fmsg").textContent="Gerando o arquivo…";
+  new THREE.GLTFExporter().parse(exportScene(),async buf=>{
+    const name=fileName(),P=window.Capacitor&&Capacitor.Plugins;
+    if(P&&P.Filesystem&&P.Share){try{const w=await P.Filesystem.writeFile({path:name,data:toB64(buf),directory:"CACHE"});await P.Share.share({title:name,files:[w.uri],dialogTitle:"Salvar ou enviar o modelo"});$("fmsg").textContent=`"${name}" pronto.`}catch(e){$("fmsg").textContent="Não deu para salvar: "+(e.message||e)}return}
+    try{const u=URL.createObjectURL(new Blob([buf],{type:"model/gltf-binary"}));const a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
+      $("fmsg").textContent=`"${name}" baixado. (Se nada aconteceu, esta tela não permite downloads: use o app ou o Chrome.)`}catch(e){$("fmsg").textContent="Esta tela não permite baixar arquivos: use o app ou o Chrome."}
+  },{binary:true});
+};
+$("impFile").onchange=async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  try{const buf=await f.arrayBuffer();new THREE.GLTFLoader().parse(buf,"",g=>{
+    const data=g.scene.userData&&g.scene.userData.brunoModel;let objs=[];
+    if(data&&Array.isArray(data.objs))objs=data.objs.map(o=>Object.assign({},o,{id:uid()}));
+    else{g.scene.updateMatrixWorld(true);g.scene.traverse(m=>{if(!m.isMesh)return;const geo=m.geometry,pos=geo.attributes.position,col=geo.attributes.color,idx=geo.index,mm=Array.isArray(m.material)?m.material[0]:m.material,mc="#"+(mm&&mm.color?mm.color.getHexString():"cccccc");
+      const v=[],key={},f=[],remap=i=>{const p=new THREE.Vector3().fromBufferAttribute(pos,i).applyMatrix4(m.matrixWorld);const k=p.toArray().map(x=>Math.round(x*1e4)).join(",");if(key[k]===undefined){key[k]=v.length;v.push(P3(p))}return key[k]};
+      const n=idx?idx.count:pos.count;for(let t=0;t<n;t+=3){const a=idx?idx.getX(t):t,b=idx?idx.getX(t+1):t+1,c=idx?idx.getX(t+2):t+2;const i=[remap(a),remap(b),remap(c)];if(new Set(i).size<3)continue;f.push({i,c:col?"#"+new THREE.Color(col.getX(a),col.getY(a),col.getZ(a)).getHexString():mc})}
+      objs.push({id:uid(),name:m.name||"Importado",v,f,p:[0,0,0],r:[0,0,0],s:[1,1,1]})})}
+    if(!objs.length){$("fmsg").textContent="Esse arquivo não tem modelos.";return}
+    if(mode==="edit")setMode("obj");state.objs.push(...objs);sel=objs[0].id;selObjs=new Set([sel]);rebuildAll();attachObj();ui();commit();$("fmsg").textContent=`Importado: ${objs.length} peça(s).`;
+  },()=>{$("fmsg").textContent="Não consegui ler esse arquivo. Ele é um .glb?"})}catch(err){$("fmsg").textContent="Não consegui ler esse arquivo."}
+};
+let armed=false;
+$("newBtn").onclick=e=>{const b=e.target;if(!armed){armed=true;b.textContent="Toque de novo p/ confirmar";setTimeout(()=>{armed=false;b.textContent="Novo modelo"},3000);return}
+  armed=false;b.textContent="Novo modelo";if(mode==="edit")setMode("obj");state={name:"Meu modelo",objs:[]};const o=makeObj("Cubo",genCube());o.name="Cubo";state.objs.push(o);$("mname").value=state.name;sel=null;selObjs.clear();gizmo.detach();rebuildAll();ui();commit()};
+
+// =====================================================================
+// ===== SISTEMA DE FERRAMENTAS =====
+// Cada ferramenta é um arquivo em tools/ que chama DM.addTool({...}).
+// =====================================================================
+const TOOLS=[];
+function runTool(t){try{const r=t.executar(DM);if(r!==false){}}catch(err){toast(`Erro na ferramenta "${t.nome}": ${err.message}`,true)}}
+const DM={
+  THREE,versaoApp:APP,
+  get estado(){return state},get modo(){return mode},get selecaoModo(){return sm},get multi(){return multi},
+  peca:()=>getObj(sel),pecas:()=>state.objs,selVerts,selFaces,
+  selecionar({v,f}={}){if(v)selV=new Set(v);if(f)selF=new Set(f);refresh()},
+  trocarSelecao:setSM,trocarModo:setMode,trocarSeta:setTool,
+  novaPeca:(nome,malha)=>makeObj(nome,malha),addPeca:addObject,
+  refresh,commit,say,toast,build,
+  tocar:fn=>tapHooks.push(fn),
+  util:{V,P3,r3,ekey,uid,newell,centroid,orient,compact,copyFace,genCube},
+  addTool(def){
+    if(!def||!def.id||!def.nome||typeof def.executar!=="function")throw new Error("ferramenta incompleta");
+    const old=TOOLS.findIndex(t=>t.id===def.id);if(old>=0){TOOLS[old].btn&&TOOLS[old].btn.remove();TOOLS.splice(old,1)}
+    const b=document.createElement("button");b.className="tool";b.textContent=def.nome;if(def.dica)b.title=def.dica;b.onclick=()=>runTool(def);
+    ({add:$("addBar"),obj:$("objOps"),edit:$("editOps")}[def.onde]||$("objOps")).appendChild(b);
+    def.btn=b;TOOLS.push(def);toolList();if(def.iniciar)try{def.iniciar(DM)}catch(e){toast("Erro ao iniciar "+def.nome+": "+e.message,true)}
+  }
+};
+window.DM=DM;
+function toolList(){$("toolList").innerHTML=TOOLS.map(t=>`<li><span>${esc(t.nome)}</span><small>v${esc(t.versao||"?")} · ${({add:"Objeto ＋",obj:"Objeto",edit:"Edição"})[t.onde]||"Objeto"}</small></li>`).join("")||`<li><small>Nenhuma ferramenta ainda.</small></li>`}
+let cache={};try{cache=JSON.parse(localStorage.getItem("dm1Tools"))||{}}catch(e){cache={}}
+function runCode(code,id){const s=document.createElement("script");s.textContent=code+"\n//# sourceURL=tools/"+id+".js";document.head.appendChild(s)}
+async function loadTools(){
+  let list=[];try{list=(await (await fetch("tools/tools.json",{cache:"no-store"})).json()).ferramentas||[]}catch(e){}
+  const ids=new Set(list.map(t=>t.id));Object.keys(cache).forEach(id=>{if(!ids.has(id))list.push({id,versao:"0",arquivo:null})});
+  for(const t of list){
+    const c=cache[t.id];
+    if(c&&(!t.arquivo||newer(c.versao,t.versao)||c.versao===t.versao)){try{runCode(c.code,t.id)}catch(e){toast("Erro na ferramenta "+t.id,true)}continue}
+    if(t.arquivo){try{await loadScript("tools/"+t.arquivo)}catch(e){}}
+  }
+  toolList();
+}
+$("toolUpd").onclick=async()=>{
+  const m=t=>{$("toolMsg").textContent=t};
+  if(!local){m("Atualizar ferramentas funciona no app instalado (APK) ou com o version.json no lugar.");return}
+  if(!repoOk()){m("Falta colocar o nome do repositório no version.json.");return}
+  m("Procurando ferramentas novas no GitHub…");
+  try{
+    const remote=(await (await fetch(raw("tools/tools.json"),{cache:"no-store"})).json()).ferramentas||[];let n=0,names=[];
+    for(const t of remote){
+      const have=TOOLS.find(x=>x.id===t.id),hv=(cache[t.id]&&cache[t.id].versao)||(have&&have.versao)||"0";
+      if(!have||newer(t.versao,hv)){const code=await (await fetch(raw("tools/"+t.arquivo),{cache:"no-store"})).text();cache[t.id]={versao:t.versao,code};n++;names.push(t.nome||t.id)}
+    }
+    if(!n){m("Todas as ferramentas já estão atualizadas ✔");return}
+    try{localStorage.setItem("dm1Tools",JSON.stringify(cache))}catch(e){m("Sem espaço para guardar as ferramentas.");return}
+    m(`${n} ferramenta(s) nova(s) ou atualizada(s): ${names.join(", ")}. Reabrindo…`);setTimeout(()=>location.reload(),1200);
+  }catch(e){m("Sem internet ou não achei a pasta tools no GitHub.")}
+};
+
+rebuildAll();ui();loadTools();
+}
+}
+</script>
+</body>
+</html>

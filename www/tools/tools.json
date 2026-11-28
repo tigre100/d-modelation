@@ -1,0 +1,6 @@
+{
+  "ferramentas": [
+    { "id": "esfera",   "nome": "＋ Esfera",   "arquivo": "esfera.js",   "versao": "1.0.0" },
+    { "id": "extrudar", "nome": "⇪ Extrudar", "arquivo": "extrudar.js", "versao": "1.0.0" }
+  ]
+}
